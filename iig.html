@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mon Jeu Web Simple</title>
+    <link rel="stylesheet" href="kg.css">
+</head>
+<body>
+    <h1>Mon Jeu Simple</h1>
+    <canvas id="gameCanvas" width="480" height="320"></canvas>
+    <p>Score: <span id="score">0</span></p>
+    <!-- Le fichier JavaScript sera lié ici -->
+    <script src="game.js"></script>
+</body>
+</html><!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Battleship</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: #f0f0f0;
+            margin: 20px;
+        }
+        .container {
+            display: flex;
+            gap: 40px;
+            margin-top: 20px;
+        }
+        .board-container {
+            text-align: center;
+        }
+        .board {
+            display: grid;
+            grid-template-columns: repeat(11, 30px);
+            grid-template-rows: repeat(11, 30px);
+            border: 2px solid #333;
+            background-color: #fff;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        .cell {
+            width: 30px;
+            height: 30px;
+            border: 1px solid #ccc;
+            box-sizing: border-box;
+            background-color: #ADD8E6;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        .cell:hover {
+            background-color: #87CEFA;
+        }
+        .cell.hit {
+            background-color: red;
+        }
+        .cell.miss {
+            background-color: #808080;
+        }
+        .header-cell {
+            background-color: #e0e0e0;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .message {
+            margin-top: 20px;
+            font-size: 1.2em;
+            font-weight: bold;
+        }
+        button {
+            margin-top: 20px;
+            padding: 10px 20px;
+            font-size: 1em;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <h1>Battleship</h1>
+    <p>Click on the bot's board to fire a shot!</p>
+    <div class="container">
+        <div class="board-container">
+            <h2>Your Board</h2>
+            <div id="player-board" class="board"></div>
+        </div>
+        <div class="board-container">
+            <h2>Bot's Board</h2>
+            <div id="bot-board" class="board"></div>
+        </div>
+    </div>
+    <div id="message" class="message">Your turn!</div>
+    <script>
+        const playerBoardElement = document.getElementById('player-board');
+        const botBoardElement = document.getElementById('bot-board');
+        const messageElement = document.getElementById('message');
+
+        const boardSize = 10;
+        const ships = [
+            { name: 'Carrier', size: 5 },
+            { name: 'Battleship', size: 4 },
+            { name: 'Cruiser', size: 3 },
+            { name: 'Submarine', size: 3 },
+            { name: 'Destroyer', size: 2 }
+        ];
+
+        let playerBoard = createBoard(boardSize);
+        let botBoard = createBoard(boardSize);
+        let playerShips = placeShipsRandomly(playerBoard, ships);
+        let botShips = placeShipsRandomly(botBoard, ships);
+        let playerTurn = true;
+
+        function createBoard(size) {
+            const board = [];
+            for (let i = 0; i < size; i++) {
+                board.push(new Array(size).fill(null));
+            }
+            return board;
+        }
+
+        function placeShipsRandomly(board, shipsToPlace) {
+            const placedShips = [];
+            const occupiedCells = new Set();
+            for (const ship of shipsToPlace) {
+                let placed = false;
+                while (!placed) {
+                    const direction = Math.random() < 0.5 ? 'horizontal' : 'vertical';
+                    const startRow = Math.floor(Math.random() * boardSize);
+                    const startCol = Math.floor(Math.random() * boardSize);
+                    
+                    let canPlace = true;
+                    const newShipPositions = [];
+                    for (let i = 0; i < ship.size; i++) {
+                        let row, col;
+                        if (direction === 'horizontal') {
+                            row = startRow;
+                            col = startCol + i;
+                        } else {
+                            row = startRow + i;
+                            col = startCol;
+                        }
+                        if (row >= boardSize || col >= boardSize || occupiedCells.has(`${row},${col}`)) {
+                            canPlace = false;
+                            break;
+                        }
+                        newShipPositions.push(`${row},${col}`);
+                    }
+
+                    if (canPlace) {
+                        for (const pos of newShipPositions) {
+                            const [row, col] = pos.split(',').map(Number);
+                            board[row][col] = ship.name;
+                            occupiedCells.add(pos);
+                        }
+                        placedShips.push({ name: ship.name, positions: newShipPositions, hits: 0, size: ship.size });
+                        placed = true;
+                    }
+                }
+            }
+            return placedShips;
+        }
+
+        function renderBoard(boardElement, board, isBot) {
+            boardElement.innerHTML = '';
+            const labels = [' ', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
+
+            // Create header row
+            for (let i = 0; i <= boardSize; i++) {
+                const headerCell = document.createElement('div');
+                headerCell.className = 'header-cell';
+                headerCell.textContent = labels[i];
+                boardElement.appendChild(headerCell);
+            }
+
+            // Create board cells
+            for (let i = 0; i < boardSize; i++) {
+                const rowLabelCell = document.createElement('div');
+                rowLabelCell.className = 'header-cell';
+                rowLabelCell.textContent = i + 1;
+                boardElement.appendChild(rowLabelCell);
+
+                for (let j = 0; j < boardSize; j++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.dataset.row = i;
+                    cell.dataset.col = j;
+                    if (isBot) {
+                        cell.addEventListener('click', handlePlayerShot);
+                    } else {
+                        // Display player's ships
+                        if (board[i][j]) {
+                            cell.style.backgroundColor = '#66A3D2';
+                        }
+                    }
+                    boardElement.appendChild(cell);
+                }
+            }
+        }
+
+        function handlePlayerShot(event) {
+            if (!playerTurn) return;
+
+            const row = event.target.dataset.row;
+            const col = event.target.dataset.col;
+
+            if (event.target.classList.contains('hit') || event.target.classList.contains('miss')) {
+                messageElement.textContent = 'You already shot there!';
+                return;
+            }
+
+            const target = botBoard[row][col];
+            if (target) {
+                event.target.classList.add('hit');
+                updateShip(botShips, row, col, true);
+                messageElement.textContent = 'It\'s a hit!';
+                if (checkWin(botShips)) {
+                    messageElement.textContent = 'You win! All bot ships sunk.';
+                    disableBoards();
+                    return;
+                }
+            } else {
+                event.target.classList.add('miss');
+                messageElement.textContent = 'It\'s a miss!';
+            }
+
+            playerTurn = false;
+            setTimeout(botTurn, 1000);
+        }
+        
+        function botTurn() {
+            messageElement.textContent = 'Bot\'s turn...';
+            setTimeout(() => {
+                let row, col;
+                let validShot = false;
+
+                // Simple random shot logic for the bot
+                while (!validShot) {
+                    row = Math.floor(Math.random() * boardSize);
+                    col = Math.floor(Math.random() * boardSize);
+                    const cell = playerBoardElement.querySelector(`[data-row="${row}"][data-col="${col}"]`);
+                    if (!cell.classList.contains('hit') && !cell.classList.contains('miss')) {
+                        validShot = true;
+                    }
+                }
+
+                const target = playerBoard[row][col];
+                const cell = playerBoardElement.querySelector(`[data-row="${row}"][data-col="${col}"]`);
+                if (target) {
+                    cell.classList.add('hit');
+                    updateShip(playerShips, row, col, false);
+                    messageElement.textContent = `Bot hit your ${target}!`;
+                    if (checkWin(playerShips)) {
+                        messageElement.textContent = 'Bot wins! All your ships sunk.';
+                        disableBoards();
+                        return;
+                    }
+                } else {
+                    cell.classList.add('miss');
+                    messageElement.textContent = 'Bot missed!';
+                }
+
+                playerTurn = true;
+                messageElement.textContent += ' Your turn!';
+            }, 1000);
+        }
+
+        function updateShip(ships, row, col, isBot) {
+            for (const ship of ships) {
+                if (ship.positions.includes(`${row},${col}`)) {
+                    ship.hits++;
+                    if (ship.hits === ship.size) {
+                        messageElement.textContent += ` You sunk the ${ship.name}!`;
+                    }
+                    break;
+                }
+            }
+        }
+
+        function checkWin(ships) {
+            return ships.every(ship => ship.hits === ship.size);
+        }
+
+        function disableBoards() {
+            botBoardElement.querySelectorAll('.cell').forEach(cell => {
+                cell.removeEventListener('click', handlePlayerShot);
+                cell.style.cursor = 'default';
+            });
+        }
+
+        renderBoard(playerBoardElement, playerBoard, false);
+        renderBoard(botBoardElement, botBoard, true);
+    </script>
+</body>
+</html>
+
